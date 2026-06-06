@@ -5,6 +5,7 @@ from typing import List, Optional
 from datetime import datetime
 from app.core.database import get_db
 from app.dependencies import get_current_user, require_role
+from app.core import events as ws_events
 from app import models, schemas
 
 router = APIRouter(prefix="/enrollments", tags=["选课"])
@@ -76,8 +77,16 @@ def enroll(course_id: int, current_user: models.User = Depends(get_current_user)
                     related_course_id=course_id
                 )
                 db.add(notification)
+                db.flush()
+                ws_events.notify_notification_received(current_user.id, notification.id, "over_enroll")
 
             db.commit()
+            final_course = db.query(models.Course).filter(models.Course.id == course_id).first()
+            ws_events.notify_enrollment_changed(course_id, current_user.id, "enroll")
+            if final_course:
+                ws_events.notify_course_status_updated(
+                    course_id, final_course.status, final_course.enrolled, final_course.capacity
+                )
             return {"message": "选课成功"}
 
         except HTTPException:
@@ -122,6 +131,12 @@ def drop_course(course_id: int, current_user: models.User = Depends(get_current_
             db.rollback()
             raise HTTPException(status_code=500, detail="退课并发冲突，请稍后重试")
     db.commit()
+    final_course = db.query(models.Course).filter(models.Course.id == course_id).first()
+    ws_events.notify_enrollment_changed(course_id, current_user.id, "drop")
+    if final_course:
+        ws_events.notify_course_status_updated(
+            course_id, final_course.status, final_course.enrolled, final_course.capacity
+        )
     return {"message": "退课成功"}
 
 

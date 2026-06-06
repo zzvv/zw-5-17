@@ -3,7 +3,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'deps'))
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.database import engine, Base
-from app.routers import auth, course, enrollment, grade, teacher, admin
+from app.routers import auth, course, enrollment, grade, teacher, admin, ws
 
 Base.metadata.create_all(bind=engine)
 
@@ -23,6 +23,7 @@ app.include_router(enrollment.router, prefix="/api")
 app.include_router(grade.router, prefix="/api")
 app.include_router(teacher.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
+app.include_router(ws.router)
 
 @app.get("/")
 def root():

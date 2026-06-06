@@ -4,6 +4,7 @@ from sqlalchemy import func
 from typing import List, Optional
 from app.core.database import get_db
 from app.dependencies import require_role
+from app.core import events as ws_events
 from app import models, schemas
 from datetime import datetime
 
@@ -162,6 +163,7 @@ def force_drop_enrollment(
         related_course_id=enrollment.course_id
     )
     db.add(over_enroll_notification)
+    db.flush()
 
     admin_notification = models.Notification(
         user_id=student.id,
@@ -177,8 +179,19 @@ def force_drop_enrollment(
         compensation_plan=body.compensation_plan.strip()
     )
     db.add(admin_notification)
+    db.flush()
+
+    ws_events.notify_notification_received(student.id, over_enroll_notification.id, "over_enroll")
+    ws_events.notify_notification_received(student.id, admin_notification.id, "compensation")
 
     db.commit()
+    ws_events.notify_enrollment_changed(enrollment.course_id, enrollment.student_id, "force_drop")
+    final_course = db.query(models.Course).filter(models.Course.id == enrollment.course_id).first()
+    if final_course:
+        ws_events.notify_course_status_updated(
+            enrollment.course_id, final_course.status, final_course.enrolled, final_course.capacity
+        )
+    ws_events.notify_over_enroll_updated()
     return {
         "message": "强制退选成功，已发送超选提醒和补偿方案通知",
         "student_notified": True,
@@ -210,6 +223,7 @@ def send_notification_to_student(
     )
     db.add(notification)
     db.commit()
+    ws_events.notify_notification_received(student.id, notification.id, notification_type)
     return {"message": "通知发送成功", "notification_id": notification.id}
 
 

@@ -156,8 +156,9 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import request from '../../api/request'
+import wsService, { WS_EVENTS } from '../../api/ws'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 const courses = ref([])
@@ -267,7 +268,22 @@ const confirmBatchDrop = async () => {
   loadData()
 }
 
-onMounted(loadData)
+let offOverEnroll = null
+let offEnrollmentChanged = null
+let offConnected = null
+
+onMounted(() => {
+  loadData()
+  offOverEnroll = wsService.on(WS_EVENTS.OVER_ENROLL_UPDATED, loadData)
+  offEnrollmentChanged = wsService.on(WS_EVENTS.ENROLLMENT_CHANGED, loadData)
+  offConnected = wsService.on('_connected', loadData)
+})
+
+onUnmounted(() => {
+  if (offOverEnroll) offOverEnroll()
+  if (offEnrollmentChanged) offEnrollmentChanged()
+  if (offConnected) offConnected()
+})
 </script>
 
 <style scoped>

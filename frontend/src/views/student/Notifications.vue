@@ -62,8 +62,9 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import request from '../../api/request'
+import wsService, { WS_EVENTS } from '../../api/ws'
 import { ElMessage } from 'element-plus'
 
 const notifications = ref([])
@@ -119,7 +120,21 @@ const markAllRead = async () => {
   loadData()
 }
 
-onMounted(loadData)
+let offNotification = null
+let offConnected = null
+
+onMounted(() => {
+  loadData()
+  offNotification = wsService.on(WS_EVENTS.NOTIFICATION_RECEIVED, () => {
+    loadData()
+  })
+  offConnected = wsService.on('_connected', loadData)
+})
+
+onUnmounted(() => {
+  if (offNotification) offNotification()
+  if (offConnected) offConnected()
+})
 </script>
 
 <style scoped>
