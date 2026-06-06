@@ -130,6 +130,13 @@ class NotificationOut(BaseModel):
 class NotificationMarkRead(BaseModel):
     notification_ids: List[int]
 
+class OverEnrollStudentOut(BaseModel):
+    enrollment_id: int
+    student_id: int
+    student_name: str
+    student_no: Optional[str] = None
+    enrolled_at: datetime
+
 class OverEnrollCourseOut(BaseModel):
     course_id: int
     course_code: str
@@ -137,12 +144,11 @@ class OverEnrollCourseOut(BaseModel):
     capacity: int
     enrolled_count: int
     overflow_count: int
-    over_enrolled_students: List[dict]
+    over_enrolled_students: List[OverEnrollStudentOut]
 
 class AdminDropEnrollIn(BaseModel):
-    reason: Optional[str] = None
-    send_notification: bool = True
-    compensation_plan: Optional[str] = None
+    reason: str
+    compensation_plan: str
 
 class EnrollmentDetailOut(BaseModel):
     id: int

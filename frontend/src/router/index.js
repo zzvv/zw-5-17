@@ -13,6 +13,7 @@ const routes = [
       { path: '', redirect: '/student/courses' },
       { path: 'courses', component: () => import('../views/student/CourseList.vue') },
       { path: 'my-courses', component: () => import('../views/student/MyCourses.vue') },
+      { path: 'notifications', component: () => import('../views/student/Notifications.vue') },
       { path: 'grades', component: () => import('../views/student/Grades.vue') },
       { path: 'transcript', component: () => import('../views/student/Transcript.vue') }
     ]
@@ -34,6 +35,7 @@ const routes = [
     children: [
       { path: '', redirect: '/admin/dashboard' },
       { path: 'dashboard', component: () => import('../views/admin/Dashboard.vue') },
+      { path: 'over-enroll', component: () => import('../views/admin/OverEnroll.vue') },
       { path: 'users', component: () => import('../views/admin/Users.vue') },
       { path: 'courses', component: () => import('../views/admin/Courses.vue') }
     ]

@@ -56,13 +56,13 @@ def list_over_enroll_courses(
             students_info = []
             for e in over_enrollments:
                 student = db.query(models.User).filter(models.User.id == e.student_id).first()
-                students_info.append({
-                    "enrollment_id": e.id,
-                    "student_id": e.student_id,
-                    "student_name": student.real_name if student else "",
-                    "student_no": student.student_id if student else "",
-                    "enrolled_at": e.enrolled_at.isoformat() if e.enrolled_at else None
-                })
+                students_info.append(schemas.OverEnrollStudentOut(
+                    enrollment_id=e.id,
+                    student_id=e.student_id,
+                    student_name=student.real_name if student else "",
+                    student_no=student.student_id if student else None,
+                    enrolled_at=e.enrolled_at
+                ))
             over_enroll_courses.append(schemas.OverEnrollCourseOut(
                 course_id=course.id,
                 course_code=course.code,
@@ -112,11 +112,21 @@ def force_drop_enrollment(
     db: Session = Depends(get_db),
     _=Depends(require_role("admin"))
 ):
+    if not body.reason or not body.reason.strip():
+        raise HTTPException(status_code=400, detail="必须填写退选原因")
+    if not body.compensation_plan or not body.compensation_plan.strip():
+        raise HTTPException(status_code=400, detail="必须提供补偿方案")
+
     enrollment = db.query(models.Enrollment).filter(models.Enrollment.id == enrollment_id).first()
     if not enrollment:
         raise HTTPException(status_code=404, detail="选课记录不存在")
     if enrollment.status != "enrolled":
         raise HTTPException(status_code=400, detail="该选课记录当前状态不可退选")
+
+    student = db.query(models.User).filter(models.User.id == enrollment.student_id).first()
+    course_info = db.query(models.Course).filter(models.Course.id == enrollment.course_id).first()
+    if not student or not course_info:
+        raise HTTPException(status_code=404, detail="学生或课程信息不存在")
 
     enrollment.status = "dropped"
     enrollment.dropped_at = datetime.now()
@@ -141,26 +151,39 @@ def force_drop_enrollment(
             db.rollback()
             raise HTTPException(status_code=500, detail="操作并发冲突，请稍后重试")
 
-    if body.send_notification:
-        student = db.query(models.User).filter(models.User.id == enrollment.student_id).first()
-        course_info = db.query(models.Course).filter(models.Course.id == enrollment.course_id).first()
-        if student and course_info:
-            reason_text = body.reason or "课程超选调整"
-            content = f"管理员已将您从课程「{course_info.name}」中移除。\n原因：{reason_text}"
-            if body.compensation_plan:
-                content += f"\n\n补偿方案：{body.compensation_plan}"
-            notification = models.Notification(
-                user_id=student.id,
-                title="选课调整通知",
-                content=content,
-                type="admin",
-                related_course_id=enrollment.course_id,
-                compensation_plan=body.compensation_plan
-            )
-            db.add(notification)
+    over_enroll_notification = models.Notification(
+        user_id=student.id,
+        title="选课超选提醒",
+        content=(
+            f"检测到您选修的课程「{course_info.name}」出现超选情况，"
+            f"实际选课人数({course_info.enrolled})超出课程容量({course_info.capacity})。"
+        ),
+        type="over_enroll",
+        related_course_id=enrollment.course_id
+    )
+    db.add(over_enroll_notification)
+
+    admin_notification = models.Notification(
+        user_id=student.id,
+        title="选课调整及补偿通知",
+        content=(
+            f"由于课程超选，管理员已将您从课程「{course_info.name}」中移除。\n"
+            f"处理原因：{body.reason.strip()}\n\n"
+            f"补偿方案：{body.compensation_plan.strip()}\n\n"
+            f"如有疑问，请联系教务处。"
+        ),
+        type="compensation",
+        related_course_id=enrollment.course_id,
+        compensation_plan=body.compensation_plan.strip()
+    )
+    db.add(admin_notification)
 
     db.commit()
-    return {"message": "强制退选成功"}
+    return {
+        "message": "强制退选成功，已发送超选提醒和补偿方案通知",
+        "student_notified": True,
+        "notifications_sent": 2
+    }
 
 
 @router.post("/notify-student/{student_id}")
