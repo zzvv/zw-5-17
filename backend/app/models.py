@@ -30,6 +30,7 @@ class Course(Base):
     schedule_time = Column(String(50))
     location = Column(String(100))
     status = Column(Enum("open", "closed", "full"), default="open")
+    version = Column(Integer, default=0, nullable=False)
     created_at = Column(DateTime, default=datetime.now)
     teacher = relationship("User", foreign_keys=[teacher_id])
 
@@ -56,3 +57,16 @@ class Grade(Base):
     gpa = Column(DECIMAL(3, 2))
     created_at = Column(DateTime, default=datetime.now)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+class Notification(Base):
+    __tablename__ = "notifications"
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    title = Column(String(200), nullable=False)
+    content = Column(Text, nullable=False)
+    type = Column(Enum("over_enroll", "compensation", "system", "admin"), default="system")
+    is_read = Column(Boolean, default=False)
+    related_course_id = Column(Integer, ForeignKey("courses.id"))
+    compensation_plan = Column(Text)
+    created_at = Column(DateTime, default=datetime.now)
+    read_at = Column(DateTime)

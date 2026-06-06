@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS courses (
   schedule_time VARCHAR(50),
   location VARCHAR(100),
   status ENUM('open','closed','full') DEFAULT 'open',
+  version INT NOT NULL DEFAULT 0,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -53,6 +54,19 @@ CREATE TABLE IF NOT EXISTS grades (
   gpa DECIMAL(3,2),
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  title VARCHAR(200) NOT NULL,
+  content TEXT NOT NULL,
+  type ENUM('over_enroll','compensation','system','admin') DEFAULT 'system',
+  is_read BOOLEAN DEFAULT FALSE,
+  related_course_id INT,
+  compensation_plan TEXT,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  read_at DATETIME
 );
 
 INSERT INTO users (username, password, real_name, student_id, role, is_active) VALUES

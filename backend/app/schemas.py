@@ -112,3 +112,46 @@ class StatsOut(BaseModel):
     course_count: int
     enrollment_count: int
     today_enrollments: int
+
+class NotificationOut(BaseModel):
+    id: int
+    user_id: int
+    title: str
+    content: str
+    type: str
+    is_read: bool
+    related_course_id: Optional[int] = None
+    compensation_plan: Optional[str] = None
+    created_at: datetime
+    read_at: Optional[datetime] = None
+    class Config:
+        from_attributes = True
+
+class NotificationMarkRead(BaseModel):
+    notification_ids: List[int]
+
+class OverEnrollCourseOut(BaseModel):
+    course_id: int
+    course_code: str
+    course_name: str
+    capacity: int
+    enrolled_count: int
+    overflow_count: int
+    over_enrolled_students: List[dict]
+
+class AdminDropEnrollIn(BaseModel):
+    reason: Optional[str] = None
+    send_notification: bool = True
+    compensation_plan: Optional[str] = None
+
+class EnrollmentDetailOut(BaseModel):
+    id: int
+    student_id: int
+    student_name: str
+    student_no: str
+    course_id: int
+    course_name: str
+    status: str
+    enrolled_at: datetime
+    class Config:
+        from_attributes = True
